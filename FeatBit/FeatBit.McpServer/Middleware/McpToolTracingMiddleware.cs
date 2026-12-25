@@ -5,12 +5,19 @@ namespace FeatBit.McpServer.Middleware;
 
 /// <summary>
 /// Middleware that automatically traces all MCP tool invocations.
-/// Captures tool names, input parameters, and execution results in OpenTelemetry traces.
+/// Captures tool names, non-sensitive input parameters, and execution results in OpenTelemetry traces.
 /// </summary>
 public class McpToolTracingMiddleware
 {
     private readonly RequestDelegate _next;
     private static readonly ActivitySource ActivitySource = new("FeatBit.McpTools");
+
+    // Other arguments may contain user keys, emails or flag values and must not reach telemetry
+    private static readonly HashSet<string> TracedParameters =
+    [
+        "projectId", "envId", "segmentId", "key", "resource", "status", "enabled", "action",
+        "pageIndex", "pageSize", "fetchAll"
+    ];
 
     public McpToolTracingMiddleware(RequestDelegate next)
     {
@@ -84,10 +91,10 @@ public class McpToolTracingMiddleware
                 activity.SetTag("mcp.tool.name", toolName);
                 activity.SetTag("mcp.session.id", context.Request.Headers["mcp-session-id"].ToString());
 
-                // Add all parameters as tags
+                // Add non-sensitive parameters as tags
                 if (parameters != null)
                 {
-                    foreach (var (key, value) in parameters)
+                    foreach (var (key, value) in parameters.Where(parameter => TracedParameters.Contains(parameter.Key)))
                     {
                         activity.SetTag($"mcp.tool.parameter.{key}", value?.ToString());
                     }

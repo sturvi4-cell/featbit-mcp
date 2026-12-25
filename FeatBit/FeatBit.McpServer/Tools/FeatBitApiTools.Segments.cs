@@ -114,7 +114,7 @@ public partial class FeatBitApiTools
                 GeneralPayload(segment, name, description, tags));
         });
 
-    [McpServerTool(Destructive = false, Idempotent = true)]
+    [McpServerTool(Destructive = true, Idempotent = true)]
     [Description(
         "Include users in a segment, exclude them, or drop them from both lists. " +
         "Other users and the segment's rules are kept. This affects every flag that uses the segment.")]
@@ -176,7 +176,7 @@ public partial class FeatBitApiTools
             targeting["rules"] = parsed;
         });
 
-    [McpServerTool(Destructive = false, Idempotent = true)]
+    [McpServerTool(Destructive = true, Idempotent = true)]
     [Description("Archive a segment. It can be restored later.")]
     public Task<string> ArchiveSegment(
         [Description("The environment ID (UUID)")]

@@ -9,7 +9,7 @@ public partial class FeatBitApiTools
 {
     // === Feature Flag Targeting ===
 
-    [McpServerTool(Destructive = false, Idempotent = true)]
+    [McpServerTool(Destructive = true, Idempotent = true)]
     [Description(
         "Serve a chosen variation of a feature flag to specific users. " +
         "Users already targeted with another variation are moved to the new one; everyone else is unaffected. " +
@@ -39,7 +39,7 @@ public partial class FeatBitApiTools
                 groups.Add(new JsonObject { ["variationId"] = variationId, ["keyIds"] = ToJsonArray(keys) });
         });
 
-    [McpServerTool(Destructive = false, Idempotent = true)]
+    [McpServerTool(Destructive = true, Idempotent = true)]
     [Description("Stop targeting specific users individually. They fall back to the flag's rules and default rollout.")]
     public Task<string> RemoveFlagTargetUsers(
         [Description("The environment ID (UUID)")]
@@ -135,7 +135,7 @@ public partial class FeatBitApiTools
                 }.ToJsonString());
         });
 
-    [McpServerTool(Destructive = false, Idempotent = true)]
+    [McpServerTool(Destructive = true, Idempotent = true)]
     [Description("Choose which variation is served to everyone while the feature flag is disabled.")]
     public Task<string> SetFeatureFlagOffVariation(
         [Description("The environment ID (UUID)")]

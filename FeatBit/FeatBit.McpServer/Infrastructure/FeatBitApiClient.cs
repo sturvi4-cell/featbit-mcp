@@ -36,14 +36,14 @@ public class FeatBitApiClient
     {
         try
         {
-            _logger.LogInformation("GET {Endpoint}", endpoint);
+            _logger.LogInformation("GET {Endpoint}", WithoutQuery(endpoint));
             using var request = CreateRequest(HttpMethod.Get, endpoint);
             var response = await _httpClient.SendAsync(request);
             return await SafeReadResponseAsync(response, "GET", endpoint);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error calling GET {Endpoint}", endpoint);
+            _logger.LogError(ex, "Error calling GET {Endpoint}", WithoutQuery(endpoint));
             return ErrorJson(ex.Message);
         }
     }
@@ -58,7 +58,7 @@ public class FeatBitApiClient
     {
         try
         {
-            _logger.LogInformation("{Method} {Endpoint}", method.Method, endpoint);
+            _logger.LogInformation("{Method} {Endpoint}", method.Method, WithoutQuery(endpoint));
             using var request = CreateRequest(method, endpoint);
             if (jsonBody is not null)
                 request.Content = new StringContent(jsonBody, System.Text.Encoding.UTF8, "application/json");
@@ -67,7 +67,7 @@ public class FeatBitApiClient
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error calling {Method} {Endpoint}", method.Method, endpoint);
+            _logger.LogError(ex, "Error calling {Method} {Endpoint}", method.Method, WithoutQuery(endpoint));
             return ErrorJson(ex.Message);
         }
     }
@@ -76,7 +76,7 @@ public class FeatBitApiClient
     {
         try
         {
-            _logger.LogInformation("POST {Endpoint}", endpoint);
+            _logger.LogInformation("POST {Endpoint}", WithoutQuery(endpoint));
             using var request = CreateRequest(HttpMethod.Post, endpoint);
             request.Content = new StringContent(jsonBody, System.Text.Encoding.UTF8, "application/json");
             var response = await _httpClient.SendAsync(request);
@@ -84,7 +84,7 @@ public class FeatBitApiClient
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error calling POST {Endpoint}", endpoint);
+            _logger.LogError(ex, "Error calling POST {Endpoint}", WithoutQuery(endpoint));
             return ErrorJson(ex.Message);
         }
     }
@@ -93,7 +93,7 @@ public class FeatBitApiClient
     {
         try
         {
-            _logger.LogInformation("PATCH {Endpoint}", endpoint);
+            _logger.LogInformation("PATCH {Endpoint}", WithoutQuery(endpoint));
             using var request = CreateRequest(HttpMethod.Patch, endpoint);
             request.Content = new StringContent(jsonBody, System.Text.Encoding.UTF8, "application/json");
             var response = await _httpClient.SendAsync(request);
@@ -101,7 +101,7 @@ public class FeatBitApiClient
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error calling PATCH {Endpoint}", endpoint);
+            _logger.LogError(ex, "Error calling PATCH {Endpoint}", WithoutQuery(endpoint));
             return ErrorJson(ex.Message);
         }
     }
@@ -148,7 +148,7 @@ public class FeatBitApiClient
 
         _logger.LogWarning(
             "{Method} {Endpoint} returned {StatusCode}: {Body}",
-            method, endpoint, (int)response.StatusCode, body);
+            method, WithoutQuery(endpoint), (int)response.StatusCode, body);
 
         if (!string.IsNullOrWhiteSpace(body))
             return body;
@@ -172,4 +172,7 @@ public class FeatBitApiClient
 
         return request;
     }
+
+    // Query strings carry search text such as user names and emails
+    private static string WithoutQuery(string endpoint) => endpoint.Split('?', 2)[0];
 }
