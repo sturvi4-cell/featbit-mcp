@@ -147,8 +147,8 @@ public class FeatBitApiClient
             return body;
 
         _logger.LogWarning(
-            "{Method} {Endpoint} returned {StatusCode}: {Body}",
-            method, WithoutQuery(endpoint), (int)response.StatusCode, body);
+            "{Method} {Endpoint} returned {StatusCode}",
+            method, WithoutQuery(endpoint), (int)response.StatusCode);
 
         if (!string.IsNullOrWhiteSpace(body))
             return body;
