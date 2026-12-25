@@ -8,7 +8,7 @@ public partial class FeatBitApiTools
 {
     // === Project Management ===
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [Description("Get the list of all projects within the current organization.")]
     public Task<string> GetProjects()
         => _apiClient.GetAsync("/api/v1/projects");
@@ -24,14 +24,14 @@ public partial class FeatBitApiTools
             "/api/v1/projects",
             JsonSerializer.Serialize(new { name, key }));
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [Description("Get a single project by ID with its environments and credentials (Server Key, Client Key).")]
     public Task<string> GetProject(
         [Description("The unique identifier (UUID) of the project")]
         string projectId)
         => _apiClient.GetAsync($"/api/v1/projects/{Uri.EscapeDataString(projectId)}");
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [Description(
         "List feature flags across every environment in a project. " +
         "Use this when the user asks about flags in the current project rather than one known environment. " +
@@ -98,4 +98,31 @@ public partial class FeatBitApiTools
             }
         });
     }
+
+    [McpServerTool(Destructive = false, Idempotent = true)]
+    [Description("Rename a project. The key cannot be changed.")]
+    public Task<string> UpdateProject(
+        [Description("The unique identifier (UUID) of the project")]
+        string projectId,
+        [Description("The new display name")]
+        string name)
+        => _apiClient.PutAsync(ProjectPath(projectId), JsonSerializer.Serialize(new { name }));
+
+    [McpServerTool(Destructive = true)]
+    [Description(
+        "PERMANENTLY delete a project with all its environments, feature flags, segments and keys. This cannot be undone, and " +
+        "applications using its keys stop receiving flags. Ask the user before calling this tool.")]
+    public Task<string> DeleteProject(
+        [Description("The unique identifier (UUID) of the project")]
+        string projectId,
+        [Description("Confirmation: the exact key of the project")]
+        string confirmKey)
+        => GuardAsync(async () =>
+        {
+            var project = await GetDataAsync(ProjectPath(projectId));
+            EnsureConfirmed(Text(project, "key"), confirmKey, "project");
+            return await _apiClient.DeleteAsync(ProjectPath(projectId));
+        });
+
+    private static string ProjectPath(string projectId) => $"/api/v1/projects/{Uri.EscapeDataString(projectId)}";
 }

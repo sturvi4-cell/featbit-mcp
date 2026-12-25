@@ -8,10 +8,11 @@ public partial class FeatBitApiTools
 {
     // === Feature Flag Evaluation ===
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [Description(
         "Evaluate feature flags for a given end user and return the variation served to that user. " +
-        "Set the X-FeatBit-Env-Secret request header to the environment secret key before calling this tool. " +
+        "Pass projectId and envId to choose the environment. Without them the X-FeatBit-Env-Secret request header " +
+        "must contain the environment secret key. " +
         "Returns an array of flag evaluations, each with the key, variation value, match reason, and experiment tracking info.")]
     public async Task<string> EvaluateFeatureFlags(
         [Description("Unique identifier for the end user")]
@@ -33,7 +34,11 @@ public partial class FeatBitApiTools
         [Description(
             "How to combine multiple tags: 'and' (flag must have all tags) or 'or' (flag must have any tag). " +
             "Defaults to 'and' when tags are provided (optional)")]
-        string? tagFilterMode = null)
+        string? tagFilterMode = null,
+        [Description("The project ID (UUID) of the environment to evaluate in (optional, use together with envId)")]
+        string? projectId = null,
+        [Description("The environment ID (UUID) to evaluate in (optional, use together with projectId)")]
+        string? envId = null)
     {
         JsonElement[]? customProps = null;
         if (!string.IsNullOrWhiteSpace(customProperties))
@@ -73,6 +78,23 @@ public partial class FeatBitApiTools
             payload["filter"] = filter;
         }
 
-        return await _apiClient.EvaluateAsync(JsonSerializer.Serialize(payload));
+        return await GuardAsync(async () =>
+        {
+            if (string.IsNullOrWhiteSpace(projectId) != string.IsNullOrWhiteSpace(envId))
+                throw new ToolInputException("Pass projectId and envId together.");
+
+            var secret = string.IsNullOrWhiteSpace(envId) ? null : await GetServerKeyAsync(projectId!, envId);
+            return await _apiClient.EvaluateAsync(JsonSerializer.Serialize(payload), secret);
+        });
+    }
+
+    private async Task<string> GetServerKeyAsync(string projectId, string envId)
+    {
+        var environment = await GetDataAsync(EnvironmentPath(projectId, envId));
+        var key = List(environment, "secrets")
+            .Where(secret => string.Equals(Text(secret, "type"), "server", StringComparison.OrdinalIgnoreCase))
+            .Select(secret => Text(secret, "value"))
+            .FirstOrDefault(value => value.Length > 0);
+        return key ?? throw new ToolInputException("The environment has no server key.");
     }
 }

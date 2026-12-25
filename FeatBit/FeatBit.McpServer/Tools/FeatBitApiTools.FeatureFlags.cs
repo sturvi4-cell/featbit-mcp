@@ -9,7 +9,7 @@ public partial class FeatBitApiTools
 {
     // === Feature Flag Management ===
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [Description(
         "Get the list of feature flags in an environment. " +
         "Supports filtering by name/key, tags, enabled/disabled status, and archived status, with pagination.")]
@@ -40,7 +40,7 @@ public partial class FeatBitApiTools
         return ShapeFeatureFlagList(json);
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [Description("Get a single feature flag by key.")]
     public Task<string> GetFeatureFlag(
         [Description("The environment ID (UUID)")]
@@ -49,9 +49,10 @@ public partial class FeatBitApiTools
         string key)
         => _apiClient.GetAsync($"/api/v1/envs/{Uri.EscapeDataString(envId)}/feature-flags/{Uri.EscapeDataString(key)}");
 
-    [McpServerTool]
+    [McpServerTool(Destructive = false)]
     [Description(
-        "Create a feature flag with the given name, key, and description. " +
+        "Create a feature flag. By default it is a boolean flag with True/False variations. " +
+        "Pass variationType and variations to create a string, number or json flag with your own values. " +
         "The flag is created in a disabled state; use ToggleFeatureFlag to enable it.")]
     public Task<string> CreateFeatureFlag(
         [Description("The environment ID (UUID)")]
@@ -63,37 +64,58 @@ public partial class FeatBitApiTools
         [Description("Optional description for the feature flag")]
         string? description = null,
         [Description("Optional comma-separated tag names to attach to the feature flag")]
-        string? tags = null)
-    {
-        var trueVariationId = Guid.NewGuid().ToString();
-        var falseVariationId = Guid.NewGuid().ToString();
-        var payload = new Dictionary<string, object?>
+        string? tags = null,
+        [Description("Variation type: boolean (default), string, number or json")]
+        string? variationType = null,
+        [Description(
+            "JSON array of variations, required unless the type is boolean. " +
+            "Example: [{\"name\":\"Blue\",\"value\":\"blue\"},{\"name\":\"Green\",\"value\":\"green\"}]")]
+        string? variations = null,
+        [Description("Name or value of the variation served to everyone while the flag is enabled (default: the first one)")]
+        string? enabledVariation = null,
+        [Description("Name or value of the variation served while the flag is disabled (default: the last one)")]
+        string? disabledVariation = null)
+        => GuardAsync(() =>
         {
-            ["envId"] = envId,
-            ["name"] = name,
-            ["key"] = key,
-            ["isEnabled"] = false,
-            ["variationType"] = "boolean",
-            ["variations"] = new[]
+            var type = string.IsNullOrWhiteSpace(variationType) ? "boolean" : variationType.Trim().ToLowerInvariant();
+            if (type is not ("boolean" or "string" or "number" or "json"))
+                throw new ToolInputException("variationType must be boolean, string, number or json.");
+            if (type != "boolean" && string.IsNullOrWhiteSpace(variations))
+                throw new ToolInputException($"variations is required for a {type} flag.");
+
+            var variationList = ParseVariations(
+                string.IsNullOrWhiteSpace(variations)
+                    ? """[{"name":"True","value":"true"},{"name":"False","value":"false"}]"""
+                    : variations,
+                type);
+
+            var payload = new Dictionary<string, object?>
             {
-                new { id = trueVariationId, value = "true", name = "True" },
-                new { id = falseVariationId, value = "false", name = "False" }
-            },
-            ["enabledVariationId"] = trueVariationId,
-            ["disabledVariationId"] = falseVariationId
-        };
+                ["envId"] = envId,
+                ["name"] = name,
+                ["key"] = key,
+                ["isEnabled"] = false,
+                ["variationType"] = type,
+                ["variations"] = variationList,
+                ["enabledVariationId"] = enabledVariation is null
+                    ? Text(variationList[0], "id")
+                    : ResolveVariationId(variationList, enabledVariation),
+                ["disabledVariationId"] = disabledVariation is null
+                    ? Text(variationList[^1], "id")
+                    : ResolveVariationId(variationList, disabledVariation)
+            };
 
-        if (!string.IsNullOrWhiteSpace(description))
-            payload["description"] = description;
+            if (!string.IsNullOrWhiteSpace(description))
+                payload["description"] = description;
 
-        var tagList = SplitCommaSeparated(tags);
-        if (tagList.Length > 0)
-            payload["tags"] = tagList;
+            var tagList = SplitCommaSeparated(tags);
+            if (tagList.Length > 0)
+                payload["tags"] = tagList;
 
-        return _apiClient.PostAsync(
-            $"/api/v1/envs/{Uri.EscapeDataString(envId)}/feature-flags",
-            JsonSerializer.Serialize(payload));
-    }
+            return _apiClient.PostAsync(
+                $"/api/v1/envs/{Uri.EscapeDataString(envId)}/feature-flags",
+                JsonSerializer.Serialize(payload));
+        });
 
     [McpServerTool]
     [Description("Enable or disable a feature flag.")]
@@ -175,24 +197,6 @@ public partial class FeatBitApiTools
             $"/api/v1/envs/{Uri.EscapeDataString(envId)}/feature-flags/{Uri.EscapeDataString(key)}",
             patch);
     }
-
-    // === Targeting ===
-
-    [McpServerTool]
-    [McpToolFlagGate(nameof(FeatureFlag.AddFeatureFlagTargetUser))]
-    [Description("Add an individual user to the targeting list of a feature flag.")]
-    public Task<string> AddFlagTargetUser(
-        [Description("The environment ID (UUID)")]
-        string envId,
-        [Description("The feature flag key")]
-        string flagKey,
-        [Description("The unique key that identifies the user")]
-        string userKey,
-        [Description("The user's email address, used as the display name")]
-        string userEmail)
-        => _apiClient.PostAsync(
-            $"/api/v1/envs/{Uri.EscapeDataString(envId)}/feature-flags/{Uri.EscapeDataString(flagKey)}/target-users",
-            JsonSerializer.Serialize(new { keyId = userKey, name = userEmail }));
 
     private string ShapeFeatureFlagList(string json)
     {

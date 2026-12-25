@@ -37,7 +37,7 @@ Credentials are request headers, not MCP tool parameters, and are not stored by 
 https://app-eval.featbit.co
 ```
 
-For this request only, the server reads the incoming `X-FeatBit-Env-Secret` header and forwards its value as the outgoing `Authorization` header without adding a `Bearer` prefix.
+When `projectId` and `envId` are passed, the server reads the environment's server key through the management API and uses it as the `Authorization` header. The key is not returned or stored. Otherwise the server reads the incoming `X-FeatBit-Env-Secret` header and forwards its value as the outgoing `Authorization` header without adding a `Bearer` prefix.
 
 ## Tool inventory
 
@@ -50,16 +50,61 @@ For this request only, the server reads the incoming `X-FeatBit-Env-Secret` head
 | `get_project_feature_flags` | `GetProjectFeatureFlags` | List flags across every environment in a project | `GET /api/v1/projects/{projectId}`, then `GET /api/v1/envs/{envId}/feature-flags` for each environment |
 | `get_feature_flags` | `GetFeatureFlags` | List and filter flags in one environment | `GET /api/v1/envs/{envId}/feature-flags` |
 | `get_feature_flag` | `GetFeatureFlag` | Get one flag by key | `GET /api/v1/envs/{envId}/feature-flags/{key}` |
-| `create_feature_flag` | `CreateFeatureFlag` | Create a disabled Boolean flag with `True` and `False` variations | `POST /api/v1/envs/{envId}/feature-flags` |
+| `create_feature_flag` | `CreateFeatureFlag` | Create a disabled flag: Boolean by default, or string, number or JSON with custom variations | `POST /api/v1/envs/{envId}/feature-flags` |
 | `toggle_feature_flag` | `ToggleFeatureFlag` | Enable or disable a flag | `PUT /api/v1/envs/{envId}/feature-flags/{key}/toggle/{status}` |
 | `archive_feature_flag` | `ArchiveFeatureFlag` | Archive a flag | `PUT /api/v1/envs/{envId}/feature-flags/{key}/archive` |
 | `update_feature_flag_rollout` | `UpdateFeatureFlagRollout` | Replace the flag's default rollout (`fallthrough`) | `PATCH /api/v1/envs/{envId}/feature-flags/{key}` |
-| `add_flag_target_user` | `AddFlagTargetUser` | Add an individual user to a flag's targeting list | `POST /api/v1/envs/{envId}/feature-flags/{flagKey}/target-users` |
 | `get_audit_logs` | `GetAuditLogs` | Search environment audit logs | `GET /api/v1/envs/{envId}/audit-logs` |
 | `get_feature_flag_audit_logs` | `GetFeatureFlagAuditLogs` | Search audit logs for one feature flag | Optional flag lookup, followed by `GET /api/v1/envs/{envId}/audit-logs` |
 | `evaluate_feature_flags` | `EvaluateFeatureFlags` | Evaluate flags for an end user | `POST {FeatBit:EventUri}/api/public/featureflag/evaluate` |
+| `update_project` | `UpdateProject` | Rename a project | `PUT /api/v1/projects/{projectId}` |
+| `delete_project` | `DeleteProject` | Permanently delete a project (`confirmKey` required) | `GET, then DELETE /api/v1/projects/{projectId}` |
+| `get_environment` | `GetEnvironment` | Get one environment with settings and credentials | `GET /api/v1/projects/{projectId}/envs/{envId}` |
+| `update_environment` | `UpdateEnvironment` | Rename an environment or change its description | `GET, then PUT /api/v1/projects/{projectId}/envs/{envId}` |
+| `delete_environment` | `DeleteEnvironment` | Permanently delete an environment (`confirmKey` required) | `GET /api/v1/projects/{projectId}, then DELETE /api/v1/projects/{projectId}/envs/{envId}` |
+| `add_flag_target_users` | `AddFlagTargetUsers` | Serve a variation to specific users | `GET /api/v1/envs/{envId}/feature-flags/{key}, then PUT /api/v1/envs/{envId}/feature-flags/{key}/targeting` |
+| `remove_flag_target_users` | `RemoveFlagTargetUsers` | Stop targeting specific users | `GET /api/v1/envs/{envId}/feature-flags/{key}, then PUT /api/v1/envs/{envId}/feature-flags/{key}/targeting` |
+| `set_feature_flag_rules` | `SetFeatureFlagRules` | Replace all targeting rules | `GET /api/v1/envs/{envId}/feature-flags/{key}, then PUT /api/v1/envs/{envId}/feature-flags/{key}/targeting` |
+| `update_feature_flag_info` | `UpdateFeatureFlagInfo` | Change name, description or tags | `GET /api/v1/envs/{envId}/feature-flags/{key}, then PUT /api/v1/envs/{envId}/feature-flags/{key}/general` |
+| `update_feature_flag_variations` | `UpdateFeatureFlagVariations` | Replace variations; a variation still in use cannot be removed | `GET /api/v1/envs/{envId}/feature-flags/{key}, then PUT /api/v1/envs/{envId}/feature-flags/{key}/variations` |
+| `set_feature_flag_off_variation` | `SetFeatureFlagOffVariation` | Choose the variation served while the flag is disabled | `GET /api/v1/envs/{envId}/feature-flags/{key}, then PUT /api/v1/envs/{envId}/feature-flags/{key}/off-variation` |
+| `set_feature_flag_insights` | `SetFeatureFlagInsights` | Turn insight collection on or off | `PUT /api/v1/envs/{envId}/feature-flags/{key}/insight-collection` |
+| `clone_feature_flag` | `CloneFeatureFlag` | Copy a flag within the environment | `GET /api/v1/envs/{envId}/feature-flags/{key}, then POST /api/v1/envs/{envId}/feature-flags/clone/{key}` |
+| `restore_feature_flag` | `RestoreFeatureFlag` | Restore an archived flag | `PUT /api/v1/envs/{envId}/feature-flags/{key}/restore` |
+| `delete_feature_flag` | `DeleteFeatureFlag` | Permanently delete an archived flag (`confirmKey` required) | `GET, then DELETE /api/v1/envs/{envId}/feature-flags/{key}` |
+| `get_feature_flag_tags` | `GetFeatureFlagTags` | List flag tags | `GET /api/v1/envs/{envId}/feature-flags/all-tags` |
+| `get_feature_flag_pending_changes` | `GetFeatureFlagPendingChanges` | List pending changes | `GET /api/v1/envs/{envId}/feature-flags/{key}/pending-changes` |
+| `get_segments` | `GetSegments` | List segments | `GET /api/v1/envs/{envId}/segments` |
+| `get_segment` | `GetSegment` | Get one segment | `GET /api/v1/envs/{envId}/segments/{segmentId}` |
+| `get_segment_flag_references` | `GetSegmentFlagReferences` | List flags using a segment | `GET /api/v1/envs/{envId}/segments/{segmentId}/flag-references` |
+| `get_segment_tags` | `GetSegmentTags` | List segment tags | `GET /api/v1/envs/{envId}/segments/all-tags` |
+| `create_segment` | `CreateSegment` | Create an environment segment | `GET /api/v1/projects/{projectId}, then POST /api/v1/envs/{envId}/segments` |
+| `update_segment_info` | `UpdateSegmentInfo` | Change name, description or tags | `GET /api/v1/envs/{envId}/segments/{segmentId}, then PUT /api/v1/envs/{envId}/segments/{segmentId}/general` |
+| `update_segment_users` | `UpdateSegmentUsers` | Include, exclude or remove users | `GET /api/v1/envs/{envId}/segments/{segmentId}, then PUT /api/v1/envs/{envId}/segments/{segmentId}/targeting` |
+| `set_segment_rules` | `SetSegmentRules` | Replace all segment rules | `GET /api/v1/envs/{envId}/segments/{segmentId}, then PUT /api/v1/envs/{envId}/segments/{segmentId}/targeting` |
+| `archive_segment` | `ArchiveSegment` | Archive a segment | `PUT /api/v1/envs/{envId}/segments/{segmentId}/archive` |
+| `restore_segment` | `RestoreSegment` | Restore a segment | `PUT /api/v1/envs/{envId}/segments/{segmentId}/restore` |
+| `delete_segment` | `DeleteSegment` | Permanently delete an archived, unused segment (`confirmKey` required) | `GET /api/v1/envs/{envId}/segments/{segmentId} and its flag-references, then DELETE /api/v1/envs/{envId}/segments/{segmentId}` |
+| `get_resources` | `GetResources` | Read members, groups, policies, organization audit logs and experiments | `GET /api/v1/{resource} or GET /api/v1/envs/{envId}/{resource}` |
 
-This inventory includes every declared MCP tool. At runtime, `tools/list` can omit the feature-flag-gated `add_flag_target_user` tool, as described below.
+This inventory includes every declared MCP tool.
+
+## Safety rules
+
+- `delete_*` tools are marked destructive and need `confirmKey`, the exact key of the resource. The tool reads the resource first and sends nothing when the key differs. Flags and segments must be archived; a segment used by a flag is refused.
+- Tools that change targeting, variations or the off variation read the flag and send its `revision`, so FeatBit rejects the change if the flag was edited in between.
+- `set_feature_flag_rules`, `set_segment_rules` and `update_feature_flag_variations` replace the whole list.
+
+## Turning a flag on for one user
+
+1. `add_flag_target_users` with the user key and the `true` variation.
+2. `update_feature_flag_rollout` with 100% of the `false` variation.
+3. `toggle_feature_flag` with `status` = `true`.
+4. Check with `evaluate_feature_flags`, passing `projectId` and `envId`.
+
+## Not available to access tokens
+
+FeatBit does not accept access tokens for end users, insights, triggers, webhooks, relay proxies, copying flags between environments and access-token management, so this server has no tools for them.
 
 ## Project tools
 
@@ -180,7 +225,7 @@ GET /api/v1/envs/{envId}/feature-flags/{key}
 
 ### `create_feature_flag`
 
-Creates a disabled Boolean feature flag:
+Creates a disabled feature flag. Without `variationType` and `variations` it is a Boolean flag; `string`, `number` and `json` flags take their own `variations`. `enabledVariation` and `disabledVariation` accept a variation name or value and default to the first and the last variation.
 
 ```http
 POST /api/v1/envs/{envId}/feature-flags
@@ -278,23 +323,16 @@ Only `/fallthrough` is replaced. Other feature flag settings are not included in
 
 ## Targeting tools
 
-### `add_flag_target_user`
+### `add_flag_target_users`
 
-Adds one user to a flag's targeting list:
+Reads the flag, moves the given users to the chosen variation and saves the complete targeting with the revision that was read:
 
 ```http
-POST /api/v1/envs/{envId}/feature-flags/{flagKey}/target-users
+PUT /api/v1/envs/{envId}/feature-flags/{key}/targeting
 Content-Type: application/json
 ```
 
-```json
-{
-  "keyId": "<userKey>",
-  "name": "<userEmail>"
-}
-```
-
-This experimental tool is gated by the `add-feature-flag-target-user` release flag. When the release flag is disabled, the MCP list-tools filter removes the tool from the `tools/list` response.
+`variation` accepts a variation ID, name or value. Other targeted users, rules and the default rollout are kept. The response contains a `note` when the flag is disabled and the change therefore has no effect yet.
 
 ## Audit-log tools
 

@@ -185,24 +185,6 @@ public class FeatureFlagToolTests
         Assert.Contains("sum to 100", doc.RootElement.GetProperty("error").GetString());
     }
 
-    [Fact]
-    public async Task AddFlagTargetUser_SendsExpectedPayload()
-    {
-        var handler = new RecordingHttpMessageHandler();
-        var tools = ToolTestFactory.CreateTools(handler, releaseEnabled: true);
-
-        await tools.AddFlagTargetUser("env/id", "flag/key", "user/1", "user@example.com");
-
-        var request = Assert.Single(handler.Requests);
-        Assert.Equal(HttpMethod.Post, request.Method);
-        Assert.Equal(
-            "/api/v1/envs/env%2Fid/feature-flags/flag%2Fkey/target-users",
-            request.Uri.PathAndQuery);
-        using var doc = JsonDocument.Parse(Assert.IsType<string>(request.Body));
-        Assert.Equal("user/1", doc.RootElement.GetProperty("keyId").GetString());
-        Assert.Equal("user@example.com", doc.RootElement.GetProperty("name").GetString());
-    }
-
     private static double[] ReadRollout(JsonElement variation)
         => variation.GetProperty("rollout").EnumerateArray().Select(value => value.GetDouble()).ToArray();
 }

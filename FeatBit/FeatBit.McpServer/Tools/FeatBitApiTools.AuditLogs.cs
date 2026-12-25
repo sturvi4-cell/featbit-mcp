@@ -8,7 +8,7 @@ public partial class FeatBitApiTools
 {
     // === Audit Logs ===
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [Description(
         "List audit logs in an environment. " +
         "Supports keyword, creator, reference, time range, cross-environment, and pagination filters.")]
@@ -42,7 +42,7 @@ public partial class FeatBitApiTools
         return await _apiClient.GetAsync(BuildAuditLogsPath(envId, query, creatorId, refId, refType, from, to, crossEnvironment, pageIndex, pageSize));
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [Description(
         "List audit logs for a feature flag. " +
         "Provide either flagId or flagKey; when flagKey is provided, the tool resolves the feature flag ID first.")]

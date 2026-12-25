@@ -2,7 +2,7 @@
 
 A self-hosted [Model Context Protocol](https://modelcontextprotocol.io) server that lets MCP clients manage FeatBit projects, environments, feature flags, rollouts, audit logs, and evaluations.
 
-FeatBit MCP Server `v0.3.0` supports FeatBit `v5.4.4` and later. The feature-flag-gated `AddFlagTargetUser` tool is experimental and is not part of this compatibility guarantee.
+This is a fork of [featbit/featbit-mcp](https://github.com/featbit/featbit-mcp) with a larger set of management tools: custom variations, user targeting and rules, segments, renaming, and confirmed deletion of flags, segments, environments and projects. Version `v0.4.0` is verified against FeatBit `v6.1.5`; the tools inherited from `v0.3.0` support FeatBit `v5.4.4` and later.
 
 ## Prerequisites
 
@@ -68,7 +68,7 @@ The MCP client supplies FeatBit credentials as HTTP headers. The MCP Server forw
 | Header | Required for | Value |
 |---|---|---|
 | `Authorization` | Management tools | An active FeatBit Personal or Service access token |
-| `X-FeatBit-Env-Secret` | `EvaluateFeatureFlags` only | Secret of the environment whose flags should be evaluated |
+| `X-FeatBit-Env-Secret` | `EvaluateFeatureFlags`, only when `projectId` and `envId` are not passed | Secret of the environment whose flags should be evaluated |
 
 Both Personal and Service access tokens are supported. FeatBit resolves the organization and workspace from either token, so their IDs do not need to be configured separately.
 

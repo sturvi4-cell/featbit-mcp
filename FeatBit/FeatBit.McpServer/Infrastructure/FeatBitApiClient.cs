@@ -48,18 +48,26 @@ public class FeatBitApiClient
         }
     }
 
-    public async Task<string> PutAsync(string endpoint)
+    public Task<string> PutAsync(string endpoint, string? jsonBody = null)
+        => SendAsync(HttpMethod.Put, endpoint, jsonBody);
+
+    public Task<string> DeleteAsync(string endpoint, string? jsonBody = null)
+        => SendAsync(HttpMethod.Delete, endpoint, jsonBody);
+
+    private async Task<string> SendAsync(HttpMethod method, string endpoint, string? jsonBody)
     {
         try
         {
-            _logger.LogInformation("PUT {Endpoint}", endpoint);
-            using var request = CreateRequest(HttpMethod.Put, endpoint);
+            _logger.LogInformation("{Method} {Endpoint}", method.Method, endpoint);
+            using var request = CreateRequest(method, endpoint);
+            if (jsonBody is not null)
+                request.Content = new StringContent(jsonBody, System.Text.Encoding.UTF8, "application/json");
             var response = await _httpClient.SendAsync(request);
-            return await SafeReadResponseAsync(response, "PUT", endpoint);
+            return await SafeReadResponseAsync(response, method.Method, endpoint);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error calling PUT {Endpoint}", endpoint);
+            _logger.LogError(ex, "Error calling {Method} {Endpoint}", method.Method, endpoint);
             return ErrorJson(ex.Message);
         }
     }
@@ -98,7 +106,7 @@ public class FeatBitApiClient
         }
     }
 
-    public async Task<string> EvaluateAsync(string jsonBody)
+    public async Task<string> EvaluateAsync(string jsonBody, string? envSecret = null)
     {
         const string path = "/api/public/featureflag/evaluate";
         var fullUrl = _evalUrl + path;
@@ -109,9 +117,11 @@ public class FeatBitApiClient
             request.Content = new StringContent(jsonBody, System.Text.Encoding.UTF8, "application/json");
 
             // Eval API authenticates with the environment secret key (plain, no "Bearer" prefix)
-            // forwarded from the X-FeatBit-Env-Secret header of the incoming MCP request
+            // taken from the chosen environment, or forwarded from the X-FeatBit-Env-Secret header of the incoming MCP request
             var ctx = _httpContextAccessor.HttpContext;
-            if (ctx?.Request.Headers.TryGetValue("X-FeatBit-Env-Secret", out var secret) == true
+            if (envSecret is not null)
+                request.Headers.TryAddWithoutValidation("Authorization", envSecret);
+            else if (ctx?.Request.Headers.TryGetValue("X-FeatBit-Env-Secret", out var secret) == true
                 && !StringValues.IsNullOrEmpty(secret))
                 request.Headers.TryAddWithoutValidation("Authorization", (string?)secret);
 
